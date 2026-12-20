@@ -62,6 +62,13 @@ class Router {
 			$this->load('ArtistaController', 'faixasAlbum');
 			return;
 		}
+		
+		// ── Artista: portfólio em PDF (/artista/pdf/131) ──
+		if (preg_match('#^/artista/pdf/(\d+)$#', $uri, $m)) {
+			$_GET['id'] = $m[1];
+			$this->load('ArtistaController', 'pdf');
+			return;
+		}
 
         // ── Artista: perfil com ID (/artista/gerilson-israel-475) ──
         if (preg_match('#^/artista/([a-z0-9-]+-(\d+))$#u', $uri, $m)) {
@@ -105,6 +112,10 @@ class Router {
 
             case '/loja/certificacao':
                 $this->load('LojaController', 'certificacao');
+                break;
+				
+			case '/loja':
+                $this->load('LojaController', 'loja');
                 break;
 
             case '/pesquisa':

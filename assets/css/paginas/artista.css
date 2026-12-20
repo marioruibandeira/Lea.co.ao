@@ -2956,7 +2956,7 @@ body.contratar-aberto { overflow: hidden; }
    COMPONENTE: Barra "Perfil em PDF" (premium)
    Markup: perfil-pdf-btn.php
    Depende de: --lea-white, --lea-border, --lea-text, --lea-muted
-   ============================================= */
+   ============================================= 
 
 .pdf-barra {
   display: flex; align-items: center; justify-content: space-between;
@@ -2974,7 +2974,7 @@ body.contratar-aberto { overflow: hidden; }
 .pdf-barra-info strong { display: block; font-size: 13px; font-weight: 700; color: var(--lea-text); }
 .pdf-barra-info span { display: block; font-size: 11px; color: var(--lea-muted); line-height: 1.5; }
 
-/* ── Botão (secundário, com contorno âmbar) ── */
+/* ── Botão (secundário, com contorno âmbar) ──
 .btn-pdf {
   display: inline-flex; align-items: center; gap: 8px;
   flex-shrink: 0;
@@ -2991,7 +2991,7 @@ body.contratar-aberto { overflow: hidden; }
   box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
 }
 
-/* etiqueta PRO */
+/* etiqueta PRO 
 .btn-pdf-pro {
   font-size: 9px; font-weight: 700; letter-spacing: .6px;
   background: #F59E0B; color: #fff;
@@ -3000,8 +3000,9 @@ body.contratar-aberto { overflow: hidden; }
 }
 .btn-pdf:hover .btn-pdf-pro { background: #fff; color: #B45309; }
 
-/* ── Telemóvel: o botão ocupa a largura toda ── */
+/* ── Telemóvel: o botão ocupa a largura toda ── 
 @media (max-width: 575px) {
   .pdf-barra { flex-direction: column; align-items: stretch; }
   .btn-pdf { width: 100%; justify-content: center; padding: 11px 16px; }
 }
+*/

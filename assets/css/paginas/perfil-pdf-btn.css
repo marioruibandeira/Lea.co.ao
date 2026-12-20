@@ -1,0 +1,154 @@
+/* =============================================
+   COMPONENTE: Barra "Perfil em PDF" (premium)
+   Markup: perfil-pdf-btn.php
+   Depende de: --lea-white, --lea-border, --lea-text, --lea-muted
+   ============================================= */
+
+.pdf-barra {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 12px;
+  background: var(--lea-white);
+  border: 1px solid var(--lea-border);
+  border-left: 4px solid #F59E0B;
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+}
+
+.pdf-barra-info { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+.pdf-barra-info > i { font-size: 26px; color: #DC2626; flex-shrink: 0; }
+.pdf-barra-info strong { display: block; font-size: 13px; font-weight: 700; color: var(--lea-text); }
+.pdf-barra-info span { display: block; font-size: 11px; color: var(--lea-muted); line-height: 1.5; }
+
+/* ── Botão (secundário, com contorno âmbar) ── */
+.btn-pdf {
+  display: inline-flex; align-items: center; gap: 8px;
+  flex-shrink: 0;
+  background: #FFFBEB; color: #B45309;
+  border: 1.5px solid #F59E0B; border-radius: 99px;
+  font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 700;
+  padding: 9px 16px; text-decoration: none; cursor: pointer;
+  transition: background .15s, color .15s, transform .15s, box-shadow .15s;
+}
+.btn-pdf i { font-size: 15px; }
+.btn-pdf:hover {
+  background: #F59E0B; color: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
+}
+
+/* etiqueta PRO */
+.btn-pdf-pro {
+  font-size: 9px; font-weight: 700; letter-spacing: .6px;
+  background: #F59E0B; color: #fff;
+  padding: 2px 6px; border-radius: 99px;
+  transition: background .15s, color .15s;
+}
+.btn-pdf:hover .btn-pdf-pro { background: #fff; color: #B45309; }
+
+/* ── Telemóvel: o botão ocupa a largura toda ── */
+@media (max-width: 575px) {
+  .pdf-barra { flex-direction: column; align-items: stretch; }
+  .btn-pdf { width: 100%; justify-content: center; padding: 11px 16px; }
+}
+
+/* =============================================
+   MODO VENDA (artista sem plano) + MODAL "Portfólio PRO"
+   ============================================= */
+
+.pdf-barra-venda { background: linear-gradient(90deg, #FFFBEB, var(--lea-white) 45%); }
+
+body.pro-aberto { overflow: hidden; }
+
+.pro-overlay {
+  position: fixed; inset: 0; z-index: 3000;
+  background: rgba(15, 23, 42, 0.55);
+  display: none; align-items: center; justify-content: center;
+  padding: 16px;
+}
+.pro-overlay.active { display: flex; }
+.pro-overlay [hidden] { display: none !important; }
+
+.pro-modal {
+  position: relative;
+  width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto;
+  background: var(--lea-white); border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.35);
+}
+.pro-close {
+  position: absolute; top: 14px; right: 14px;
+  width: 30px; height: 30px; border: none; border-radius: 50%;
+  background: var(--lea-surface); color: var(--lea-muted);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; cursor: pointer;
+}
+.pro-close:hover { color: var(--lea-text); }
+
+/* faixa de aviso (só na simulação) */
+.pro-teste {
+  background: #FEF3C7; color: #92400E;
+  border: 1px dashed #F59E0B; border-radius: 8px;
+  font-size: 11px; font-weight: 700; letter-spacing: .3px; text-align: center;
+  padding: 6px 10px; margin-bottom: 14px;
+}
+
+.pro-header { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; padding-right: 30px; }
+.pro-icon {
+  width: 46px; height: 46px; flex-shrink: 0; border-radius: 14px;
+  background: linear-gradient(135deg, #F59E0B, #DC2626);
+  color: #fff; font-size: 22px;
+  display: flex; align-items: center; justify-content: center;
+}
+.pro-header h3 { font-size: 17px; font-weight: 700; margin: 0 0 2px; color: var(--lea-text); }
+.pro-header p  { font-size: 12px; margin: 0; color: var(--lea-muted); }
+
+.pro-beneficios { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 8px; }
+.pro-beneficios li { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; color: var(--lea-text); line-height: 1.5; }
+.pro-beneficios i { color: #16A34A; font-size: 17px; flex-shrink: 0; margin-top: 1px; }
+
+/* escolha do plano */
+.pro-planos { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-bottom: 16px; }
+.pro-plano { position: relative; display: block; cursor: pointer; }
+.pro-plano input { position: absolute; opacity: 0; pointer-events: none; }
+.pro-plano-box {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 12px 8px; text-align: center;
+  border: 2px solid var(--lea-border); border-radius: 12px;
+  transition: border-color .15s, background .15s, box-shadow .15s;
+}
+.pro-plano-box strong { font-size: 13px; color: var(--lea-text); }
+.pro-plano-box em { font-style: normal; font-family: 'Sora', sans-serif; font-size: 16px; font-weight: 700; color: #B45309; }
+.pro-plano-box small { font-size: 10px; color: var(--lea-muted); }
+.pro-plano:hover .pro-plano-box { border-color: #FCD34D; }
+.pro-plano input:checked + .pro-plano-box {
+  border-color: #F59E0B; background: #FFFBEB;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15);
+}
+.pro-plano input:focus-visible + .pro-plano-box { outline: 2px solid var(--lea-blue); outline-offset: 2px; }
+
+.pro-submit {
+  width: 100%;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: linear-gradient(135deg, #F59E0B, #DC2626);
+  color: #fff; border: none; border-radius: 10px;
+  font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 700;
+  padding: 12px; cursor: pointer; transition: opacity .15s;
+}
+.pro-submit:hover { opacity: .92; }
+.pro-nota { font-size: 11px; color: var(--lea-muted); text-align: center; margin: 10px 0 0; line-height: 1.5; }
+
+/* confirmação */
+.pro-ok { text-align: center; padding: 16px 4px 4px; }
+.pro-ok-icon {
+  width: 60px; height: 60px; margin: 0 auto 14px; border-radius: 50%;
+  background: #DCFCE7; color: #16A34A; font-size: 30px;
+  display: flex; align-items: center; justify-content: center;
+}
+.pro-ok h3 { font-size: 18px; font-weight: 700; margin: 0 0 6px; color: var(--lea-text); }
+.pro-ok p  { font-size: 13px; color: var(--lea-muted); margin: 0 0 18px; line-height: 1.6; }
+
+@media (max-width: 575px) {
+  .pro-modal { padding: 18px; }
+  .pro-planos { grid-auto-flow: row; }
+}

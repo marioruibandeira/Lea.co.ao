@@ -553,9 +553,11 @@
 </div>
 
 <?php renderContratarModal(); ?>
+<?php renderPortfolioProModal(); ?>
   
   <script src="/assets/js/contratar-artista.js" defer></script>
-  <script src="assets/js/bootstrap.bundle.min.js"></script>
+  <script src="/assets/js/portfolio-pro.js"></script>
+  <script src="/assets/js/bootstrap.bundle.min.js"></script>
   <script src="../assets/js/menu.footer.js"></script>
   
   <script>
