@@ -1,0 +1,12 @@
+FONTES DO PDF (DM Sans e Sora)
+
+Onde pôr, na raiz do projeto:
+  libs/fonts/        <- os 5 ficheiros .ttf desta pasta
+  libs/fonts-cache/  <- pasta vazia, com permissão de escrita (a Dompdf guarda aqui a cache)
+
+No cPanel: cria a pasta libs/fonts-cache e dá-lhe permissão 755 ou 775 (a que o teu alojamento exigir
+para o PHP escrever lá). O primeiro PDF demora um pouco mais, porque a Dompdf prepara as fontes.
+
+Licença: as duas fontes são livres (SIL Open Font License 1.1). Os ficheiros OFL-*.txt têm de acompanhar as fontes.
+Os .ttf são versões estáticas (Regular, Bold e Italic) geradas a partir das fontes variáveis do Google Fonts,
+porque a Dompdf não lê fontes variáveis.

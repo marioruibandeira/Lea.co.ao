@@ -537,6 +537,38 @@ class ArtistaDAO
 		return $stmt->fetchAll(PDO::FETCH_ASSOC);
 	}
 	
+	public function getAlbunsComFotosParaPortfolio(int $artistaId, int $limite = 5): array
+	{
+		$sql = "SELECT f.foto_album_id, f.titulo, f.img_foto_album
+				FROM fotoalbum f
+				WHERE f.artista_id = :artista
+				  AND EXISTS (SELECT 1 FROM fotos x WHERE x.foto_album_id = f.foto_album_id)
+				ORDER BY f.data_foto_album DESC
+				LIMIT :limite";
+
+		$stmt = $this->conn->prepare($sql);
+		$stmt->bindValue(':artista', $artistaId, PDO::PARAM_INT);
+		$stmt->bindValue(':limite', $limite, PDO::PARAM_INT);
+		$stmt->execute();
+		return $stmt->fetchAll(PDO::FETCH_ASSOC);
+	}
+
+	/** Fotos de um álbum, as mais vistas primeiro. */
+	public function getFotosDoAlbumParaPortfolio(int $albumId, int $limite = 10): array
+	{
+		$sql = "SELECT fotos_id, foto_album_id, caminho_fotos, descricao, visitas, nolimao
+				FROM fotos
+				WHERE foto_album_id = :album
+				ORDER BY visitas DESC, fotos_id DESC
+				LIMIT :limite";
+
+		$stmt = $this->conn->prepare($sql);
+		$stmt->bindValue(':album', $albumId, PDO::PARAM_INT);
+		$stmt->bindValue(':limite', $limite, PDO::PARAM_INT);
+		$stmt->execute();
+		return $stmt->fetchAll(PDO::FETCH_ASSOC);
+	}
+	
 	public function getVideojogosDoArtista(int $artistaId, ?int $limite = null): array
 	{
 		$sql = "SELECT va.id,
@@ -704,4 +736,45 @@ class ArtistaDAO
 
 		return $stmt->fetch() ?: null;
 	}
+	
+	/* ======================================================================
+	 * BLOCO 2 — ArtistaDAO: colar DENTRO da classe, ao lado do getRelacionados()
+	 * ====================================================================== */
+
+	/**
+	 * Contactos do artista, ligados pelo utilizador que tem o serviço ativo.
+	 * Devolve null se o artista não tiver plano ativo (e por isso sem contactos).
+	 */
+	public function getContactosDoArtista(int $artID): ?array
+	{
+		$sql = "SELECT c.email, c.website, c.telefone, c.whatsapp,
+					   s.twitter, s.google, s.facebook, s.instagram
+				FROM tblutilizador_artista ua
+				LEFT JOIN tblcontacto c        ON c.ce_usuario = ua.user_id
+				LEFT JOIN tblcontacto_social s ON s.ce_usuario = ua.user_id
+				WHERE ua.artID = :id
+				  AND ua.data_inicio <= CURDATE()
+				  AND (ua.data_fim IS NULL OR ua.data_fim >= CURDATE())
+				ORDER BY ua.data_inicio DESC
+				LIMIT 1";
+
+		$stmt = $this->conn->prepare($sql);
+		$stmt->bindValue(':id', $artID, PDO::PARAM_INT);
+		$stmt->execute();
+
+		return $stmt->fetch() ?: null;
+	}
+	
+	public function getNomeCategoria(int $categoriaId): ?string
+	{
+		$stmt = $this->conn->prepare(
+			"SELECT categoria FROM categoriaartista WHERE id_categoria_artista = :id LIMIT 1"
+		);
+		$stmt->bindValue(':id', $categoriaId, PDO::PARAM_INT);
+		$stmt->execute();
+		$nome = $stmt->fetchColumn();
+
+		return $nome !== false ? (string) $nome : null;
+	}
+	
 }
