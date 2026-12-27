@@ -620,13 +620,15 @@
 	//barra em cima que cresce com o scroll
 	// Barra de progresso de leitura
     window.addEventListener('scroll', () => {
-      const article = document.getElementById('articleBody');
-      if (!article) return;
-      const articleTop = article.offsetTop;
-      const articleHeight = article.offsetHeight;
-      const scrolled = window.scrollY - articleTop + window.innerHeight;
-      const pct = Math.min(100, Math.max(0, (scrolled / articleHeight) * 100));
-      document.getElementById('readProgress').style.width = pct + '%';
+		const article = document.getElementById('articleBody');
+		if (!article) return;
+		const articleTop = article.offsetTop;
+		const articleHeight = article.offsetHeight;
+		const scrolled = window.scrollY - articleTop + window.innerHeight;
+		const pct = Math.min(100, Math.max(0, (scrolled / articleHeight) * 100));
+		//document.getElementById('readProgress').style.width = pct + '%';
+		const barra = document.getElementById('readProgress');
+		if (barra) barra.style.width = pct + '%';
     });
 
   </script>
