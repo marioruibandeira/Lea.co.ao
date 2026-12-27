@@ -58,18 +58,18 @@
 	renderPerfilPdfBtn($artista, $pdfAtivo);
 ?>
 				
-<div class="pinfo-toggle-wrap">
-	<button class="pinfo-toggle" id="btnTogglePInfo">
-		<i class="ti ti-id-badge-2"></i>
-		<span>Dados pessoais</span>
-		<i class="ti ti-chevron-up pinfo-chevron"></i> 
-	</button>
-					
-	<?php
-		require_once __DIR__ . '/contratar-artista.php';
-		renderContratarBtn($artista, 'Contrata este artista', 'pinfo-toggle');
-	?>
-</div>
+		<div class="pinfo-toggle-wrap">
+			<button class="pinfo-toggle" id="btnTogglePInfo">
+				<i class="ti ti-id-badge-2"></i>
+				<span>Dados pessoais</span>
+				<i class="ti ti-chevron-up pinfo-chevron"></i> 
+			</button>
+							
+			<?php
+				require_once __DIR__ . '/contratar-artista.php';
+				renderContratarBtn($artista, 'Contrata este artista', 'pinfo-toggle', $contratacaoActiva ?? false);
+			?>
+		</div>
 
 				<div class="pinfo-card" id="pinfoCard">
 					<div class="pinfo-header">

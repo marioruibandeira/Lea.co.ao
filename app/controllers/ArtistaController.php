@@ -81,15 +81,33 @@ class ArtistaController extends Controller {
 	}
 
 	public function perfil(): void
-	{
-		$artID   = (int) ($_GET['id'] ?? 0);
+	{		
+		$artID = (int) ($_GET['id'] ?? 0);
+
+		if ($artID <= 0 && !empty($_GET['slug'])) {
+			$artID = $this->artistaDAO->getIdPorSlug($_GET['slug']) ?? 0;
+		}
+
 		$artista = $artID > 0 ? $this->artistaDAO->getById($artID) : null;
 
 		if (!$artista) {
-			$this->redirect('/artistas');
+			http_response_code(404);
+			(new ErrorController())->notFound();
 			return;
 		}
+		
+		// Um só endereço por artista
+		$correcto = Helper::artistaUrl($artista);
+		$actual   = rtrim(rawurldecode(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)), '/');
 
+		if ($actual !== $correcto) {
+			$query = parse_url($_SERVER['REQUEST_URI'], PHP_URL_QUERY);
+			header('Location: ' . $correcto . ($query ? '?' . $query : ''), true, 301);
+			exit;
+		}
+		
+		$artista['fans'] = $this->artistaDAO->getFans($artID);
+		
 		// ── Números do artista ──
 		$totalPesquisas = $this->artistaDAO->getTotalPesquisas($artID);
 		$totalMusicas   = $this->artistaDAO->getTotalMusicas($artID);
@@ -176,7 +194,96 @@ class ArtistaController extends Controller {
 			$artID,
 			(int) ($artista['ce_provincia'] ?? 0)
 		);
+		
+		$tiposEventos = $this->artistaDAO->getTiposEventos();
+		
+		// ── SEO: título ──
+		$nomeSeo = trim(html_entity_decode($artista['nomeA'], ENT_QUOTES, 'UTF-8'));
+		$profSeo = trim(preg_split('#[,/;|]#', $artista['prof'] ?? '')[0]); // só a primeira profissão
 
+		$seoTitulo = $profSeo !== ''
+			? "$nomeSeo — $profSeo | LEA Angola"
+			: "$nomeSeo | LEA Angola";
+			
+		// ── SEO: descrição ──
+		$limpar = function (?string $texto): string {
+			$texto = html_entity_decode((string) $texto, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+			$texto = preg_replace('/<[^>]*>/', ' ', $texto); // etiquetas viram espaço
+			return trim(preg_replace('/[\s\x{00A0}]+/u', ' ', $texto) ?? '');
+		};
+
+		$seoDescricao = $limpar($artista['descricao'] ?? '')
+			?: $limpar($artista['bio'] ?? '')
+			?: "Conhece $nomeSeo na LEA: perfil, obras e novidades na plataforma angolana de artes.";
+
+		if (mb_strlen($seoDescricao) > 155) {
+			$corte  = mb_substr($seoDescricao, 0, 153);
+			$espaco = mb_strrpos($corte, ' ');
+			if ($espaco !== false) {
+				$corte = mb_substr($corte, 0, $espaco);
+			}
+			$seoDescricao = rtrim($corte, ' ,;:.-') . '…';
+		}
+		
+		// ── SEO: imagem de partilha ──
+		$caminho = trim(str_replace(
+			['https://www.lea.co.ao', 'http://www.lea.co.ao', 'https://lea.co.ao', 'http://lea.co.ao'],
+			'',
+			$artista['art_img_url'] ?? ''
+		));
+
+		$seoImagem = 'https://lea.co.ao/assets/img/og-default.jpg';
+
+		if ($caminho !== '' && !str_ends_with($caminho, 'temporario.jpg')) {
+			// codifica espaços e acentos, sem estragar o que já vem codificado
+			$partes = array_map(
+				fn($p) => rawurlencode(rawurldecode($p)),
+				explode('/', ltrim($caminho, '/'))
+			);
+			$seoImagem = 'https://lea.co.ao/' . implode('/', $partes);
+		}
+		
+		// ── SEO: dados estruturados (JSON-LD) ──
+		$urlPerfil = 'https://lea.co.ao' . Helper::artistaUrl($artista);
+
+		// a coluna traz a etiqueta <script>: fica só o JSON
+		$bruto = trim(preg_replace('#</?script[^>]*>#i', '', $artista['json_ld'] ?? ''));
+		$dados = json_decode($bruto, true);
+		if (!is_array($dados) || (!isset($dados['@type']) && !isset($dados['@graph']))) {
+			$dados = null; // vazio ou inválido: gera-se um
+		}
+
+		if (isset($dados['@graph']) || ($dados['@type'] ?? '') === 'ProfilePage') {
+			$esquema = $dados; // já vem completo
+		} else {
+			$entidade = $dados ?? ['@type' => 'Person', 'name' => $nomeSeo];
+			unset($entidade['@context']);
+
+			$entidade['url'] = $urlPerfil;
+			$entidade['description'] ??= $seoDescricao;
+			if (!str_ends_with($seoImagem, 'og-default.jpg')) {
+				$entidade['image'] ??= $seoImagem;
+			}
+
+			$profissoes = array_values(array_filter(array_map('trim', preg_split('#[,/;|&]#', $artista['prof'] ?? ''))));
+			if ($profissoes && $entidade['@type'] === 'Person') {
+				$entidade['jobTitle'] ??= $profissoes;
+			}
+
+			$esquema = [
+				'@context'   => 'https://schema.org',
+				'@type'      => 'ProfilePage',
+				'url'        => $urlPerfil,
+				'inLanguage' => 'pt-AO',
+				'mainEntity' => $entidade,
+			];
+		}
+
+		// JSON_HEX_TAG impede que um texto da base feche o <script>
+		$jsonLd = json_encode($esquema, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+
+
+		// RENDER FUNCTION
 		$this->render('artistas/artista', array_merge($conteudo, [
 			'artista'                => $artista,
 			'totalPesquisas'         => $totalPesquisas,
@@ -195,6 +302,7 @@ class ArtistaController extends Controller {
 			'titulosPreview'         => self::TITULOS_PREVIEW,
 			'previewItems'           => $previewItems,
 			'referencias'            => $this->artistaDAO->getReferencias($artID),
+			'tiposEventos'           => $tiposEventos,
 
 			// barra lateral
 			'artistaDestaque'        => $artistaDestaque,
@@ -202,13 +310,20 @@ class ArtistaController extends Controller {
 			'artistasRelacionados'   => $artistasRelacionados,
 			'relacionadosSeguidos'   => $relacionadosSeguidos,
 			'proximoEvento'          => $proximoEvento,
-
+			
+			// Contracto
+			'contratacaoActiva' 	 => $this->artistaDAO->getRepresentanteActivo($artID) !== null,
+			
+			// utilizador logado
+			'utilizadorLogado' 		 => (bool) $utilizadorId,
+			
 			// SEO e CSS
-			'seoTitulo'              => htmlspecialchars($artista['nomeA']) . ' — LEA Angola',
-			'seoDescricao'           => htmlspecialchars($artista['descricao'] ?? $artista['bio'] ?? ''),
-			'seoKeywords'            => htmlspecialchars($artista['palavras_chave'] ?? ''),
-			'seoImagem'              => 'https://lea.co.ao' . trim(str_replace(['https://www.lea.co.ao', 'http://www.lea.co.ao'], '', $artista['art_img_url'] ?? '')),
-			'seoCanonical'           => 'https://lea.co.ao' . Helper::artistaUrl($artista),
+			'seoTitulo'              => $seoTitulo,
+			'seoDescricao'           => $seoDescricao,
+			'seoKeywords'            => $artista['palavras_chave'] ?? '',
+			'jsonLd'                 => $jsonLd,
+			'seoImagem'              => $seoImagem,
+			'seoCanonical'           => $urlPerfil,
 			'ogType'                 => 'profile',
 			'cssExtra'               => [
 				'/assets/css/paginas/artista.css',
@@ -254,6 +369,187 @@ class ArtistaController extends Controller {
 			'artista' => ['nome' => $artista['nomeA'] ?? ''],
 			'faixas'  => $this->artistaDAO->getFaixasAlbum($discoId),
 		]);
+	}
+	
+	//Contracto
+	public function contratar(): void
+	{
+		$utilizadorId = (int) $this->utilizadorLogadoId();
+
+		if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$utilizadorId) {
+			$this->json(['ok' => false, 'erro' => 'Inicia sessão para enviar o pedido.'], 401);
+			return;
+		}
+
+		$artistaId = (int) ($_POST['artista_id'] ?? 0);
+
+		try {
+			
+			$erro = $this->validarPedido();
+			if ($erro !== null) {
+				$this->json(['ok' => false, 'erro' => $erro], 422);
+				return;
+			}
+			
+			// Sem representante activo, não se grava
+			$representanteId = $this->artistaDAO->getRepresentanteActivo($artistaId);
+			if ($representanteId === null) {
+				$this->json(['ok' => false, 'erro' => 'O serviço de contratação deste artista não está disponível de momento, por não ter sido activado ou por ter expirado.'], 403);
+				return;
+			}
+
+			// Limite: 1 pedido por artista a cada 30 dias
+			$proximaData = $this->artistaDAO->proximoPedidoPermitido($utilizadorId, $artistaId);
+			if ($proximaData !== null) {
+				$this->json([
+					'ok'   => false,
+					'erro' => 'Já enviaste um pedido a este artista. Poderás enviar outro a partir de '
+							  . date('d/m/Y H:i', strtotime($proximaData)) . '.',
+				], 429);
+				return;
+			}
+
+			// Limite: 3 pedidos nas últimas 24 horas
+			if ($this->artistaDAO->contarPedidosUltimas24h($utilizadorId) >= 3) {
+				$this->json(['ok' => false, 'erro' => 'Atingiste o limite de 3 pedidos em 24 horas. Tenta novamente mais tarde.'], 429);
+				return;
+			}
+
+			$nomeCliente = trim($_POST['nome'] ?? '');
+
+			$pedidoId = $this->artistaDAO->guardarPedidoContratacao([
+				'ce_artista'          => $artistaId,
+				'ce_utilizador'       => $utilizadorId,
+				'ce_representante'    => $representanteId,
+				'nome_completo'       => $nomeCliente,
+				'email'               => trim($_POST['email'] ?? ''),
+				'telefone'            => trim($_POST['telefone'] ?? ''),
+				'tipo_evento_id'      => (int) ($_POST['tipo_evento_id'] ?? 0),
+				'data_evento'         => $_POST['data_evento'] ?? '',
+				'local_evento'        => trim($_POST['local_evento'] ?? ''),
+				'orcamento'           => $_POST['orcamento'] ?? '',
+				'mensagem'            => trim($_POST['mensagem'] ?? ''),
+				'consentimento_dados' => isset($_POST['consentimento']) ? 1 : 0,
+			]);
+
+			$this->notificarContratacao($pedidoId, $representanteId, $artistaId, $utilizadorId, $nomeCliente);
+			
+			$this->enviarContratacaoPorEmail($representanteId, $artistaId);
+			
+			$this->json(['ok' => true]);
+		} catch (\Throwable $e) {
+			error_log('Contratação: ' . $e->getMessage());
+			$this->json(['ok' => false, 'erro' => 'Não foi possível enviar o pedido.'], 500);
+			
+			error_log('Contratação: ' . $e->getMessage());
+			$this->json(['ok' => false, 'erro' => $e->getMessage()], 500); 
+		}
+	}
+
+	private function validarPedido(): ?string
+	{
+		// Garante que todos os campos são texto, sem espaços a mais
+		foreach (['nome', 'email', 'telefone', 'tipo_evento_id', 'data_evento', 'local_evento', 'orcamento', 'mensagem', 'consentimento'] as $campo) {
+			$valor = $_POST[$campo] ?? '';
+			$_POST[$campo] = is_string($valor) ? trim(str_replace("\r\n", "\n", $valor)) : '';
+		}
+
+		if ($_POST['nome'] === '' || mb_strlen($_POST['nome']) > 100) {
+			return 'Indica o teu nome completo.';
+		}
+		if (!filter_var($_POST['email'], FILTER_VALIDATE_EMAIL) || mb_strlen($_POST['email']) > 120) {
+			return 'Indica um email válido.';
+		}
+		if (!preg_match('/^\+?[0-9 ()\-]{9,25}$/', $_POST['telefone'])
+			|| strlen(preg_replace('/\D/', '', $_POST['telefone'])) < 9) {
+			return 'Indica um telefone válido.';
+		}
+		$tipos = array_map('intval', array_column($this->artistaDAO->getTiposEventos(), 'id'));
+		if (!in_array((int) $_POST['tipo_evento_id'], $tipos, true)) {
+			return 'Seleciona o tipo de evento.';
+		}
+		if ($_POST['data_evento'] !== '') {
+			$fuso = new DateTimeZone('Africa/Luanda');
+			$data = DateTimeImmutable::createFromFormat('!Y-m-d', $_POST['data_evento'], $fuso);
+			if (!$data || $data->format('Y-m-d') !== $_POST['data_evento']
+				|| $data < new DateTimeImmutable('today', $fuso)) {
+				return 'A data do evento é inválida ou já passou.';
+			}
+		}
+		if (mb_strlen($_POST['local_evento']) > 100) {
+			return 'O local é demasiado longo.';
+		}
+		if ($_POST['orcamento'] !== '' && !preg_match('/^\d{1,12}(\.\d{1,2})?$/', $_POST['orcamento'])) {
+			return 'Indica um orçamento válido.';
+		}
+		if (mb_strlen($_POST['mensagem']) > 600) {
+			return 'A mensagem não pode ter mais de 600 caracteres.';
+		}
+		if ($_POST['consentimento'] === '') {
+			return 'É necessário aceitar o uso dos teus dados.';
+		}
+		if (mb_strlen($_POST['mensagem']) > 1000) {
+			return 'A mensagem não pode ter mais de 1000 caracteres.';
+		}
+		$regraEmail = '/^[A-Za-z0-9_%+\-]+(\.[A-Za-z0-9_%+\-]+)*@([A-Za-z0-9]([A-Za-z0-9\-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/D';
+		if (!preg_match($regraEmail, $_POST['email']) || mb_strlen($_POST['email']) > 120) {
+			return 'Indica um email válido.';
+		}
+		return null;
+	}
+
+
+	private function notificarContratacao(int $pedidoId, int $representanteId, int $artistaId, int $clienteId, string $nomeCliente): void
+	{
+		try {
+			$artista = $this->artistaDAO->getById($artistaId);
+
+			$this->artistaDAO->criarNotificacao([
+				'id_tipo_notificacao' => TipoNotificacao::CONTRATACAO,
+				'user_id'             => $representanteId,
+				'actor_user_id'       => $clienteId,
+				'titulo'              => TipoNotificacao::TITULO_CONTRATACAO,
+				'mensagem'            => sprintf(
+					TipoNotificacao::MENSAGEM_CONTRATACAO,
+					$nomeCliente,
+					$artista['nomeA'] ?? 'o artista'
+				),
+				'entidade_tipo'       => 'pedido_contratacao',
+				'entidade_id'         => $pedidoId,
+				'url_destino'         => null, // quando existir o painel
+			]);
+		} catch (\Throwable $e) {
+			error_log('Notificação de contratação: ' . $e->getMessage());
+		}
+	}
+	
+	private function enviarContratacaoPorEmail(int $representanteId, int $artistaId): void
+	{
+		try {
+			$destino = $this->artistaDAO->getEmailRepresentante($representanteId);
+			if ($destino === null) {
+				return; // sem email: o representante vê o pedido no painel
+			}
+
+			require_once __DIR__ . '/../emails/enviar-contratacao.php';
+
+			$artista = $this->artistaDAO->getById($artistaId);
+
+			enviarEmailContratacao($destino, [
+				'artista'      => $artista['nomeA'] ?? '',
+				'nome'         => trim($_POST['nome'] ?? ''),
+				'email'        => trim($_POST['email'] ?? ''),
+				'telefone'     => trim($_POST['telefone'] ?? ''),
+				'tipo_evento'  => $this->artistaDAO->getNomeTipoEvento((int) ($_POST['tipo_evento_id'] ?? 0)),
+				'data_evento'  => $_POST['data_evento'] ?? '',
+				'local_evento' => trim($_POST['local_evento'] ?? ''),
+				'orcamento'    => $_POST['orcamento'] ?? '',
+				'mensagem'     => trim($_POST['mensagem'] ?? ''),
+			]);
+		} catch (\Throwable $e) {
+			// O pedido já está gravado: só registamos a falha
+			error_log('Email de contratação: ' . $e->getMessage());
+		}
 	}
 
 	/* =====================================================================
@@ -791,5 +1087,79 @@ class ArtistaController extends Controller {
 	private function slugDoNome(string $nome): string
 	{
 		return trim(preg_replace('/[^a-z0-9]+/', '-', $this->semAcentos($nome)), '-') ?: 'artista';
+	}
+	
+	
+	//reportes de erros 
+	private const TIPOS_REPORTE = ['biografia', 'dados_pessoais', 'obra', 'foto', 'referencias', 'outro'];
+
+	public function reportar(): void
+	{
+		$utilizadorId = (int) $this->utilizadorLogadoId();
+
+		if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$utilizadorId) {
+			$this->json(['ok' => false, 'erro' => 'Inicia sessão para reportar.'], 401);
+			return;
+		}
+
+		$campo = fn(string $nome): string =>
+			is_string($_POST[$nome] ?? null) ? trim(str_replace("\r\n", "\n", $_POST[$nome])) : '';
+
+		$artistaId = (int) $campo('artista_id');
+		$tipo      = $campo('tipo_erro');
+		$descricao = $campo('descricao');
+		$fonte     = $campo('fonte');
+
+		$erro = null;
+		if (!in_array($tipo, self::TIPOS_REPORTE, true)) {
+			$erro = 'Seleciona o que está errado.';
+		} elseif (mb_strlen($descricao) < 10 || mb_strlen($descricao) > 1000) {
+			$erro = 'A descrição deve ter entre 10 e 1000 caracteres.';
+		} elseif (mb_strlen($fonte) > 500) {
+			$erro = 'A fonte é demasiado longa.';
+		}
+
+		if ($erro === null) {
+			if ($fonte !== '' && !preg_match('#^https?://#i', $fonte)) {
+				$fonte = 'https://' . $fonte;
+			}
+			$partes = parse_url($fonte) ?: [];
+			$regra  = '/^([a-z0-9]([a-z0-9\-]*[a-z0-9])?\.)+[a-z]{2,}$/iD';
+
+			if (preg_match('/\s/', $fonte) || isset($partes['user']) || isset($partes['pass'])
+				|| !preg_match($regra, $partes['host'] ?? '') || mb_strlen($fonte) > 500) {
+				$erro = 'Indica um link válido para a fonte.';
+			}
+		}
+
+		if ($erro !== null) {
+			$this->json(['ok' => false, 'erro' => $erro], 422);
+			return;
+		}
+
+		try {
+			if ($artistaId <= 0 || !$this->artistaDAO->getById($artistaId)) {
+				$this->json(['ok' => false, 'erro' => 'Artista não encontrado.'], 404);
+				return;
+			}
+
+			if ($this->artistaDAO->contarReportesUltimas24h($utilizadorId) >= 3) {
+				$this->json(['ok' => false, 'erro' => 'Atingiste o limite de 3 reportes em 24 horas.'], 429);
+				return;
+			}
+
+			$this->artistaDAO->guardarReportePerfil([
+				'ce_artista'    => $artistaId,
+				'ce_utilizador' => $utilizadorId,
+				'tipo_erro'     => $tipo,
+				'descricao'     => $descricao,
+				'fonte'         => $fonte,
+			]);
+
+			$this->json(['ok' => true]);
+		} catch (\Throwable $e) {
+			error_log('Reporte de perfil: ' . $e->getMessage());
+			$this->json(['ok' => false, 'erro' => 'Não foi possível enviar o reporte.'], 500);
+		}
 	}
 }

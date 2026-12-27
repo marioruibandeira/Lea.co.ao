@@ -40,7 +40,7 @@
         <div class="quadro-header">
             <div class="quadro-artista-avatar">
                 <?php if ($foto): ?>
-                    <img src="<?= htmlspecialchars($foto) ?>" alt="">
+                    <img loading="lazy" decoding="async" src="<?= htmlspecialchars($foto) ?>" alt="">
                 <?php else: ?>
                     <span><?= $iniciais ?></span>
                 <?php endif; ?>

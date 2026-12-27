@@ -24,7 +24,7 @@ if (!function_exists('renderArtistaDestaque')) {
         <div class="artist-of-month mb-4">
             <div class="aom-avatar" style="background:linear-gradient(135deg,#1D9E75,#2563B0);overflow:hidden;position:relative;">
                 <?php if ($foto): ?>
-                    <img src="<?= htmlspecialchars($foto) ?>" alt=""
+                    <img loading="lazy" decoding="async" src="<?= htmlspecialchars($foto) ?>" alt=""
                          style="width:100%;height:100%;object-fit:cover;object-position:top;position:absolute;top:0;left:0;"
                          onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                     <span style="position:relative;z-index:1;display:none;"><?= $iniciais ?></span>

@@ -12,12 +12,19 @@
 	<img class="artist-cover-bg" src="<?= htmlspecialchars($foto) ?>" alt="<?= htmlspecialchars($artista['nomeA']) ?>" onerror="this.style.display='none'">
 	<div class="artist-cover-gradient"></div>
 	<div class="artist-cover-body">
-		<div class="artist-avatar-cover">
-			<?php if ($foto): ?>
-				<img src="<?= htmlspecialchars($foto) ?>" alt="<?= $iniciais ?>" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-				<span style="display:none;"><?= $iniciais ?></span>
-			<?php else: ?>
-				<span><?= $iniciais ?></span>
+		<div class="artist-avatar-wrap">
+			<div class="artist-avatar-cover">
+				<?php if ($foto): ?>
+					<img src="<?= htmlspecialchars($foto) ?>" alt="<?= $iniciais ?>" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+					<span style="display:none;"><?= $iniciais ?></span>
+				<?php else: ?>
+					<span><?= $iniciais ?></span>
+				<?php endif; ?>
+			</div>
+			<?php if (!empty($contratacaoActiva)): ?>
+				<span class="selo-premium" title="Artista Premium" role="img" aria-label="Artista Premium">
+					<i class="ti ti-crown"></i>
+				</span>
 			<?php endif; ?>
 		</div>
 		<div class="artist-cover-info">
@@ -32,7 +39,7 @@
 					</span>
 				<?php endif; ?>
 			</div>
-			<div class="artist-name-cover"><?= htmlspecialchars($artista['nomeA']) ?></div>
+			<h1 class="artist-name-cover"><?= htmlspecialchars($artista['nomeA']) ?></h1>
 			<div class="artist-meta-cover">
 				<?php if (!empty($artista['provincia'])): ?>
 					<span><i class="ti ti-map-pin"></i> <?= htmlspecialchars($artista['provincia']) ?>, Angola</span>
@@ -309,7 +316,7 @@
 			<!-- /tab-musicas -->
 
 			<!-- ── TAB: ÁLBUNS ── -->
-			<?php if ($temLetras): require __DIR__ . '/partials/tab-discografia.php'; endif; ?>
+			<?php if ($temAlbuns): require __DIR__ . '/partials/tab-discografia.php'; endif; ?>
 			<!-- /tab-albums -->
 
 			<!-- ── TAB: PARTICIPAÇÕES ── -->
@@ -464,7 +471,7 @@
 						<a href="<?= htmlspecialchars(Helper::artistaUrl($rel)) ?>" style="display:contents;text-decoration:none;color:inherit;">
 							<div class="rel-avatar" style="background:<?= $coresRel[$i % count($coresRel)] ?>;">
 								<?php if ($fotoRel): ?>
-									<img src="<?= htmlspecialchars($fotoRel) ?>" alt="" onerror="this.style.display='none'">
+									<img src="<?= htmlspecialchars($fotoRel) ?>" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'">
 								<?php endif; ?>
 								<?= $iniciaisRel ?>
 							</div>
@@ -534,7 +541,32 @@
 
 		<div class="sources-note">
 			<i class="ti ti-alert-circle"></i>
-			Encontraste uma informação desatualizada ou incorreta? <a href="#">Reporta aqui</a>.
+			Encontraste uma informação desatualizada ou incorreta? <a href="#" class="js-reportar-abrir" data-logado="<?= !empty($utilizadorLogado) ? '1' : '0' ?>">Reporta aqui</a>.
+		</div>
+		
+		<br/>
+		<div class="sources-note">
+			<!-- Caminho de navegação -->
+			<nav class="caminho-nav" aria-label="Caminho de navegação">
+				<a href="/">Início</a>
+				<span aria-hidden="true">›</span>
+				<a href="/artistas">Artistas</a>
+				<span aria-hidden="true">›</span>
+				<span aria-current="page"><?= htmlspecialchars($artista['nomeA']) ?></span>
+			</nav>
+
+			<script type="application/ld+json">
+			<?= json_encode([
+				'@context' => 'https://schema.org',
+				'@type' => 'BreadcrumbList',
+				'itemListElement' => [
+					['@type' => 'ListItem', 'position' => 1, 'name' => 'Início', 'item' => 'https://lea.co.ao/'],
+					['@type' => 'ListItem', 'position' => 2, 'name' => 'Artistas', 'item' => 'https://lea.co.ao/artistas'],
+					['@type' => 'ListItem', 'position' => 3, 'name' => $artista['nomeA']],
+				],
+			], JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) ?>
+
+			</script>
 		</div>
 	</div>
 </section>
@@ -552,13 +584,15 @@
     </div>
 </div>
 
-<?php renderContratarModal(); ?>
+<?php renderContratarModal($tiposEventos ?? []); ?>
 <?php renderPortfolioProModal(); ?>
-  
+<?php require_once __DIR__ . '/partials/reportar-perfil.php'; renderReportarModal($artista); ?>
+
   <script src="/assets/js/contratar-artista.js" defer></script>
   <script src="/assets/js/portfolio-pro.js"></script>
-  <script src="/assets/js/bootstrap.bundle.min.js"></script>
-  <script src="../assets/js/menu.footer.js"></script>
+  <script src="/assets/js/reportar-perfil.js" defer></script>
+  <!--<script src="/assets/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/menu.footer.js"></script>-->
   
   <script>
     // ── Tabs ──
@@ -586,13 +620,15 @@
 	//barra em cima que cresce com o scroll
 	// Barra de progresso de leitura
     window.addEventListener('scroll', () => {
-      const article = document.getElementById('articleBody');
-      if (!article) return;
-      const articleTop = article.offsetTop;
-      const articleHeight = article.offsetHeight;
-      const scrolled = window.scrollY - articleTop + window.innerHeight;
-      const pct = Math.min(100, Math.max(0, (scrolled / articleHeight) * 100));
-      document.getElementById('readProgress').style.width = pct + '%';
+		const article = document.getElementById('articleBody');
+		if (!article) return;
+		const articleTop = article.offsetTop;
+		const articleHeight = article.offsetHeight;
+		const scrolled = window.scrollY - articleTop + window.innerHeight;
+		const pct = Math.min(100, Math.max(0, (scrolled / articleHeight) * 100));
+		//document.getElementById('readProgress').style.width = pct + '%';
+		const barra = document.getElementById('readProgress');
+		if (barra) barra.style.width = pct + '%';
     });
 
   </script>
@@ -846,14 +882,6 @@ document.getElementById('bioModalOverlay')?.addEventListener('click', function(e
 });
 </script>
 
-<!--
-Jacco van der Putten
-Corporate Recruiter
-Tel.  +31 (0)20-49 39 000
-Mob. +31 (0)6-38 50 96 23
-
-923 862 937 - Chavier
--->
 
 </body>
 </html>

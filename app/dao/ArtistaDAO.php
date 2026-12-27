@@ -54,12 +54,14 @@ class ArtistaDAO
         }
         return $this->getFans($artistaId);
     }
-
-    private function getFans(int $artistaId): int {
-        $stmt = $this->conn->prepare("SELECT fans FROM artistas WHERE artID = :artista");
-        $stmt->execute([':artista' => $artistaId]);
-        return (int) $stmt->fetchColumn();
-    }
+	
+	public function getFans(int $artistaId): int {
+		$stmt = $this->conn->prepare(
+			"SELECT COUNT(DISTINCT FK_Utilizador) FROM tblusuario_artista_soufa WHERE FK_Artista = :artista"
+		);
+		$stmt->execute([':artista' => $artistaId]);
+		return (int) $stmt->fetchColumn();
+	}
 	
 	public function getById(int $id): ?array {
 		$sql = "SELECT a.*, p.provincia, c.categoria_artista
@@ -777,4 +779,178 @@ class ArtistaDAO
 		return $nome !== false ? (string) $nome : null;
 	}
 	
+	public function getTiposEventos(): array
+	{
+		$sql = "SELECT id, nome
+				FROM tipos_eventos
+				WHERE activo = 1
+				ORDER BY id";
+		$stmt = $this->conn->prepare($sql);
+		$stmt->execute();
+		return $stmt->fetchAll(PDO::FETCH_ASSOC);
+	}
+	
+	//Contractar o artista 
+	public function guardarPedidoContratacao(array $pedido): int
+	{
+		$sql = "INSERT INTO tblpedidos_contratacao
+					(ce_artista, ce_utilizador, ce_representante, nome_completo, email, telefone, tipo_evento_id,
+					 data_evento, local_evento, orcamento, mensagem, consentimento_dados)
+				VALUES
+					(:ce_artista, :ce_utilizador, :ce_representante, :nome_completo, :email, :telefone, :tipo_evento_id,
+					 :data_evento, :local_evento, :orcamento, :mensagem, :consentimento_dados)";
+		$stmt = $this->conn->prepare($sql);
+		$stmt->execute([
+			':ce_artista'          => $pedido['ce_artista'],
+			':ce_utilizador'       => $pedido['ce_utilizador'],
+			':ce_representante'    => $pedido['ce_representante'],
+			':nome_completo'       => $pedido['nome_completo'],
+			':email'               => $pedido['email'],
+			':telefone'            => $pedido['telefone'],
+			':tipo_evento_id'      => $pedido['tipo_evento_id'],
+			':data_evento'         => $pedido['data_evento'] ?: null,
+			':local_evento'        => $pedido['local_evento'] ?: null,
+			':orcamento'           => $pedido['orcamento'] !== '' ? $pedido['orcamento'] : null,
+			':mensagem'            => $pedido['mensagem'] ?: null,
+			':consentimento_dados' => $pedido['consentimento_dados'],
+		]);
+		return (int) $this->conn->lastInsertId();
+	}
+	
+	/**
+	 * Devolve a data a partir da qual o utilizador pode voltar a contactar o artista,
+	 * ou null se já pode enviar.
+	 */
+	public function proximoPedidoPermitido(int $ceUtilizador, int $ceArtista): ?string
+	{
+		$sql = "SELECT DATE_ADD(MAX(criado_em), INTERVAL 30 DAY)
+				FROM tblpedidos_contratacao
+				WHERE ce_utilizador = :ce_utilizador
+				  AND ce_artista = :ce_artista
+				  AND estado <> 'cancelado'
+				  AND criado_em > NOW() - INTERVAL 30 DAY";
+		$stmt = $this->conn->prepare($sql);
+		$stmt->execute([
+			':ce_utilizador' => $ceUtilizador,
+			':ce_artista'    => $ceArtista,
+		]);
+		return $stmt->fetchColumn() ?: null;
+	}
+
+	/** Total de pedidos do utilizador nas últimas 24 horas (inclui cancelados). */
+	public function contarPedidosUltimas24h(int $ceUtilizador): int
+	{
+		$sql = "SELECT COUNT(*)
+				FROM tblpedidos_contratacao
+				WHERE ce_utilizador = :ce_utilizador
+				  AND criado_em > NOW() - INTERVAL 24 HOUR";
+		$stmt = $this->conn->prepare($sql);
+		$stmt->execute([':ce_utilizador' => $ceUtilizador]);
+		return (int) $stmt->fetchColumn();
+	}
+	
+	/** user_id de quem gere o artista, ou null se não houver ninguém associado. */
+	public function getRepresentanteActivo(int $artistaId): ?int
+	{
+		$sql = "SELECT user_id
+				FROM tblutilizador_artista
+				WHERE artID = :artista
+				  AND CURDATE() BETWEEN data_inicio AND data_fim
+				ORDER BY data_fim DESC
+				LIMIT 1";
+		$stmt = $this->conn->prepare($sql);
+		$stmt->execute([':artista' => $artistaId]);
+		$userId = $stmt->fetchColumn();
+		return $userId !== false ? (int) $userId : null;
+	}
+
+	public function criarNotificacao(array $n): void
+	{
+		$sql = "INSERT INTO tblnotificacoes
+					(id_tipo_notificacao, user_id, actor_user_id, titulo, mensagem,
+					 entidade_tipo, entidade_id, url_destino)
+				VALUES
+					(:id_tipo_notificacao, :user_id, :actor_user_id, :titulo, :mensagem,
+					 :entidade_tipo, :entidade_id, :url_destino)";
+		$stmt = $this->conn->prepare($sql);
+		$stmt->execute([
+			':id_tipo_notificacao' 	=> $n['id_tipo_notificacao'],
+			':user_id'             	=> $n['user_id'],
+			':actor_user_id'       	=> $n['actor_user_id'],
+			':titulo'              	=> $n['titulo'],
+			':mensagem'            	=> $n['mensagem'],
+			':entidade_tipo'       	=> $n['entidade_tipo'],
+			':entidade_id'         	=> $n['entidade_id'],
+			':url_destino'         	=> $n['url_destino'],
+		]);
+	}
+	
+	public function getNomeTipoEvento(int $id): string
+	{
+		$stmt = $this->conn->prepare("SELECT nome FROM tipos_eventos WHERE id = :id");
+		$stmt->execute([':id' => $id]);
+		return (string) ($stmt->fetchColumn() ?: 'Outro');
+	}
+	
+	/** Email do representante, ou null se não tiver um. */
+	public function getEmailRepresentante(int $representanteId): ?string
+	{
+		$sql = "SELECT email
+				FROM tblcontacto
+				WHERE ce_usuario = :representante
+				  AND email IS NOT NULL
+				  AND email <> ''
+				ORDER BY id_contacto DESC
+				LIMIT 1";
+		$stmt = $this->conn->prepare($sql);
+		$stmt->execute([':representante' => $representanteId]);
+		$email = $stmt->fetchColumn();
+		return $email !== false ? trim($email) : null;
+	}
+	
+	/** Reportes do utilizador nas últimas 24 horas. */
+	public function contarReportesUltimas24h(int $ceUtilizador): int
+	{
+		$sql = "SELECT COUNT(*)
+				FROM tblreportes_perfil
+				WHERE ce_utilizador = :ce_utilizador
+				  AND criado_em > NOW() - INTERVAL 24 HOUR";
+		$stmt = $this->conn->prepare($sql);
+		$stmt->execute([':ce_utilizador' => $ceUtilizador]);
+		return (int) $stmt->fetchColumn();
+	}
+
+	public function guardarReportePerfil(array $reporte): void
+	{
+		$sql = "INSERT INTO tblreportes_perfil
+					(ce_artista, ce_utilizador, tipo_erro, descricao, fonte)
+				VALUES
+					(:ce_artista, :ce_utilizador, :tipo_erro, :descricao, :fonte)";
+		$stmt = $this->conn->prepare($sql);
+		$stmt->execute([
+			':ce_artista'    => $reporte['ce_artista'],
+			':ce_utilizador' => $reporte['ce_utilizador'],
+			':tipo_erro'     => $reporte['tipo_erro'],
+			':descricao'     => $reporte['descricao'],
+			':fonte'         => $reporte['fonte'] ?: null,
+		]);
+	}
+	
+	/** ID do artista pelo nome no endereço; null se não houver ou houver vários. */
+	public function getIdPorSlug(string $slug): ?int
+	{
+		$sql = "SELECT artID FROM artistas
+				WHERE REPLACE(TRIM(nomeA), ' ', '-') = :slug
+				LIMIT 2";
+		$stmt = $this->conn->prepare($sql);
+		$stmt->execute([':slug' => $slug]);
+		$ids = $stmt->fetchAll(PDO::FETCH_COLUMN);
+		return count($ids) === 1 ? (int) $ids[0] : null;
+	}
+	
+	public function getArtistasSitemap(): array
+	{
+		$stmt = $this->conn->query("SELECT artID, nomeA FROM artistas ORDER BY artID");
+		return $stmt->fetchAll(PDO::FETCH_ASSOC);
+	}
 }
