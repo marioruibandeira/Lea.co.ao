@@ -20,7 +20,7 @@
 							<div class="tr-info">
 								<div class="tr-thumb" style="background:linear-gradient(135deg,#2563B0,#1D9E75);">
 									<?php if (!empty($m['capa'])): ?>
-										<img src="<?= htmlspecialchars($m['capa']) ?>" alt="" onerror="this.style.display='none'">
+										<img loading="lazy" decoding="async" src="<?= htmlspecialchars($m['capa']) ?>" alt="" onerror="this.style.display='none'">
 									<?php else: ?>
 										<?= strtoupper(substr($artista['nomeA'], 0, 2)) ?>
 									<?php endif; ?>

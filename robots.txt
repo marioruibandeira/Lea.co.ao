@@ -1,0 +1,12 @@
+User-agent: *
+Disallow: /nasocial/
+Disallow: /pesquisa
+Disallow: /artista/pdf/
+Disallow: /artista/seguir$
+Disallow: /artista/curtir$
+Disallow: /artista/faixas$
+Disallow: /artista/faixas?
+Disallow: /artista/contratar$
+Disallow: /artista/reportar$
+
+Sitemap: https://lea.co.ao/sitemap.xml

@@ -4,6 +4,11 @@ class Router {
 
     public function dispatch(): void {
         $uri = $this->getUri();
+		
+		if ($uri === '/sitemap.xml') {
+			$this->load('SitemapController', 'index');
+			return;
+		}
 
         // ── Notícias: leitura de notícia ──
         if (preg_match('#^/noticias/([a-z0-9-]+)/([a-z0-9-]+-(\d+))$#u', $uri, $m)) {
@@ -69,6 +74,17 @@ class Router {
 			$this->load('ArtistaController', 'pdf');
 			return;
 		}
+		
+		// ── contratar
+		if ($uri === '/artista/contratar') {
+			$this->load('ArtistaController', 'contratar');
+			return;
+		}
+		
+		if ($uri === '/artista/reportar') {
+			$this->load('ArtistaController', 'reportar');
+			return;
+		}
 
         // ── Artista: perfil com ID (/artista/gerilson-israel-475) ──
         if (preg_match('#^/artista/([a-z0-9-]+-(\d+))$#u', $uri, $m)) {
@@ -85,8 +101,6 @@ class Router {
             return;
         }
 		
-		
-
         // ── Rotas estáticas ──
         switch ($uri) {
             case '':

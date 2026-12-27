@@ -63,7 +63,7 @@ if (!function_exists('renderPatrocinado')) {
                 <div class="spons-img" style="background:<?= $fundo ?>;">
                     <span class="spons-initials"><?= htmlspecialchars($iniciais) ?></span>
                     <?php if ($imagem !== ''): ?>
-                        <img src="<?= htmlspecialchars($imagem) ?>" alt="" onerror="this.style.display='none'">
+                        <img loading="lazy" decoding="async" src="<?= htmlspecialchars($imagem) ?>" alt="" onerror="this.style.display='none'">
                     <?php endif; ?>
                     <span class="spons-tag"><i class="ti ti-speakerphone"></i> Patrocinado</span>
                 </div>
@@ -93,7 +93,7 @@ if (!function_exists('renderPatrocinado')) {
                             <div class="spons-mini-img" style="background:<?= $eFundo ?>;">
                                 <span class="spons-mini-initials"><?= htmlspecialchars($eIni) ?></span>
                                 <?php if ($eImg !== ''): ?>
-                                    <img src="<?= htmlspecialchars($eImg) ?>" alt="" onerror="this.style.display='none'">
+                                    <img loading="lazy" decoding="async" src="<?= htmlspecialchars($eImg) ?>" alt="" onerror="this.style.display='none'">
                                 <?php endif; ?>
                             </div>
                             <div class="spons-mini-info">

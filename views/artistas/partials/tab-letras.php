@@ -12,7 +12,7 @@
 								$capaLetra = !empty($l['musica_capa']) ? str_replace(' ', '%20', $l['musica_capa']) : '';
 							?>
 							<?php if (!empty($capaLetra)): ?>
-								<img src="<?= htmlspecialchars($capaLetra) ?>" alt="" style="position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+								<img loading="lazy" decoding="async" src="<?= htmlspecialchars($capaLetra) ?>" alt="" style="position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
 								<span style="display:none;position:relative;z-index:1;"><?= strtoupper(substr($artista['nomeA'], 0, 2)) ?></span>
 							<?php else: ?>
 								<?= strtoupper(substr($artista['nomeA'], 0, 2)) ?>

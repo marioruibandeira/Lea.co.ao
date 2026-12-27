@@ -20,7 +20,7 @@
 					<div class="tr-info">
 						<div class="tr-thumb" style="background:linear-gradient(135deg,#2563B0,#1D9E75);">
 							<?php if (!empty($item['capa'])): ?>
-								<img src="<?= htmlspecialchars($item['capa']) ?>" alt="" onerror="this.style.display='none'">
+								<img loading="lazy" decoding="async" src="<?= htmlspecialchars($item['capa']) ?>" alt="" onerror="this.style.display='none'">
 							<?php else: ?>
 								<?= strtoupper(substr($artista['nomeA'], 0, 2)) ?>
 							<?php endif; ?>
@@ -49,7 +49,7 @@
                 <a class="video-card" href="<?= htmlspecialchars($item['url'] ?? '#') ?>" target="_blank">
                     <div class="vc-thumb">
                         <?php if (!empty($item['capa'])): ?>
-                            <img src="<?= htmlspecialchars($item['capa']) ?>" alt="" onerror="this.style.display='none'">
+                            <img loading="lazy" decoding="async" src="<?= htmlspecialchars($item['capa']) ?>" alt="" onerror="this.style.display='none'">
                         <?php endif; ?>
                         <div class="vc-placeholder" style="background:linear-gradient(135deg,#2563B0,#1D9E75);"><i class="ti ti-music"></i></div>
                         <div class="vc-play-overlay"><i class="ti ti-player-play-filled"></i></div>
